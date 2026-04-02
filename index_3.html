@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wildfire Monitor — AI мониторинг лесных пожаров</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #030508;
+    --surface: #0a0d14;
+    --border: rgba(255,255,255,0.07);
+    --accent: #ff3c00;
+    --accent2: #ff7a00;
+    --text: #e8e8e8;
+    --muted: #666;
+    --glow: rgba(255, 60, 0, 0.15);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    overflow-x: hidden;
+    cursor: crosshair;
+  }
+
+  /* STAR FIELD */
+  .stars {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .star {
+    position: absolute;
+    background: white;
+    border-radius: 50%;
+    animation: twinkle var(--d, 3s) ease-in-out infinite alternate;
+  }
+  @keyframes twinkle {
+    from { opacity: 0.1; }
+    to { opacity: 0.8; }
+  }
+
+  /* SCAN LINE */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* LAYOUT */
+  main { position: relative; z-index: 1; }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0;
+    width: 100%;
+    padding: 1.5rem 4rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 100;
+    background: linear-gradient(to bottom, rgba(3,5,8,0.9), transparent);
+    backdrop-filter: blur(2px);
+  }
+  .nav-logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .nav-links {
+    display: flex;
+    gap: 2.5rem;
+    list-style: none;
+  }
+  .nav-links a {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--text); }
+
+  /* HERO */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 8rem 4rem 4rem;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-eyebrow {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.4em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    animation: fadeUp 0.8s ease both;
+  }
+  .hero-eyebrow::before {
+    content: '';
+    width: 2rem;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  .hero-title {
+    font-size: clamp(4rem, 10vw, 9rem);
+    font-weight: 800;
+    line-height: 0.9;
+    letter-spacing: -0.03em;
+    margin-bottom: 2rem;
+    animation: fadeUp 0.8s 0.1s ease both;
+  }
+  .hero-title .fire {
+    color: var(--accent);
+    display: inline-block;
+    animation: flicker 2s ease-in-out infinite;
+  }
+  @keyframes flicker {
+    0%, 100% { opacity: 1; text-shadow: 0 0 40px rgba(255,60,0,0.5); }
+    50% { opacity: 0.85; text-shadow: 0 0 80px rgba(255,60,0,0.8); }
+  }
+
+  .hero-sub {
+    font-size: 1.1rem;
+    color: var(--muted);
+    max-width: 40ch;
+    line-height: 1.7;
+    margin-bottom: 3rem;
+    animation: fadeUp 0.8s 0.2s ease both;
+  }
+
+  .hero-cta {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    animation: fadeUp 0.8s 0.3s ease both;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    background: var(--accent);
+    color: white;
+    text-decoration: none;
+    padding: 1rem 2rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+  }
+  .btn-primary:hover {
+    background: var(--accent2);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(255,60,0,0.4);
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    text-decoration: none;
+    padding: 1rem 2rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .btn-secondary:hover {
+    border-color: rgba(255,255,255,0.2);
+    color: var(--text);
+  }
+
+  /* LIVE STATS TICKER */
+  .live-bar {
+    position: absolute;
+    bottom: 3rem;
+    left: 4rem;
+    right: 4rem;
+    display: flex;
+    align-items: center;
+    gap: 3rem;
+    animation: fadeUp 0.8s 0.4s ease both;
+  }
+  .live-indicator {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .live-dot {
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,60,0,0.7); }
+    50% { box-shadow: 0 0 0 6px rgba(255,60,0,0); }
+  }
+  .stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .stat-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .stat-val.loading {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  .stat-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .stat-divider {
+    width: 1px;
+    height: 2.5rem;
+    background: var(--border);
+  }
+
+  /* BIG ORBIT */
+  .orbit-wrap {
+    position: absolute;
+    right: -10vw;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 60vw;
+    height: 60vw;
+    max-width: 700px;
+    max-height: 700px;
+    pointer-events: none;
+  }
+  .orbit {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    animation: spin var(--s, 20s) linear infinite;
+  }
+  .orbit:nth-child(1) { --s: 25s; }
+  .orbit:nth-child(2) { --s: 40s; inset: 15%; border-color: rgba(255,60,0,0.1); animation-direction: reverse; }
+  .orbit:nth-child(3) { --s: 60s; inset: 30%; }
+  .planet {
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    background: var(--accent);
+    border-radius: 50%;
+    top: -4px;
+    left: 50%;
+    transform: translateX(-50%);
+    box-shadow: 0 0 15px var(--accent);
+  }
+  .planet2 {
+    position: absolute;
+    width: 5px;
+    height: 5px;
+    background: #fff;
+    border-radius: 50%;
+    top: -2.5px;
+    left: 50%;
+    transform: translateX(-50%);
+    opacity: 0.6;
+  }
+  @keyframes spin {
+    to { transform: rotate(360deg); }
+  }
+  .earth-core {
+    position: absolute;
+    inset: 35%;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #1a3a5c, #030508);
+    border: 1px solid rgba(255,60,0,0.2);
+    box-shadow: 0 0 60px rgba(255,60,0,0.05);
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* SECTION */
+  section {
+    padding: 6rem 4rem;
+    position: relative;
+  }
+
+  .section-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.4em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .section-label::before {
+    content: '';
+    width: 1.5rem;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  .section-title {
+    font-size: clamp(2rem, 4vw, 3.5rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    margin-bottom: 1rem;
+    line-height: 1.1;
+  }
+
+  /* FUNNEL */
+  .funnel {
+    margin-top: 4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    max-width: 700px;
+  }
+  .funnel-step {
+    display: grid;
+    grid-template-columns: 3rem 1fr auto;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.5rem 0;
+    border-bottom: 1px solid var(--border);
+    transition: all 0.2s;
+  }
+  .funnel-step:hover { background: rgba(255,60,0,0.02); }
+  .funnel-num {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+  }
+  .funnel-text { font-size: 0.95rem; color: var(--text); }
+  .funnel-text small { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 0.2rem; font-family: 'Space Mono', monospace; }
+  .funnel-count {
+    font-family: 'Space Mono', monospace;
+    font-size: 1.1rem;
+    color: var(--accent);
+    font-weight: 700;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .funnel-count.dim { color: var(--muted); font-size: 0.8rem; }
+  .funnel-arrow {
+    margin-left: 3rem;
+    color: var(--border);
+    font-size: 1.2rem;
+    padding: 0.3rem 0;
+  }
+
+  /* METRICS */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    margin-top: 4rem;
+    border: 1px solid var(--border);
+  }
+  .metric-card {
+    background: var(--bg);
+    padding: 2.5rem 2rem;
+    transition: background 0.2s;
+  }
+  .metric-card:hover { background: var(--surface); }
+  .metric-big {
+    font-family: 'Space Mono', monospace;
+    font-size: 2.8rem;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+    margin-bottom: 0.5rem;
+  }
+  .metric-name {
+    font-size: 0.9rem;
+    color: var(--text);
+    margin-bottom: 0.3rem;
+  }
+  .metric-desc {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+
+  /* HOW IT WORKS */
+  .steps-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0;
+    margin-top: 4rem;
+    border: 1px solid var(--border);
+  }
+  .step-card {
+    padding: 2rem 1.5rem;
+    border-right: 1px solid var(--border);
+    position: relative;
+    transition: background 0.2s;
+  }
+  .step-card:last-child { border-right: none; }
+  .step-card:hover { background: var(--surface); }
+  .step-icon {
+    font-size: 1.8rem;
+    margin-bottom: 1rem;
+    display: block;
+  }
+  .step-num {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--border);
+  }
+  .step-title {
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+    color: var(--text);
+  }
+  .step-desc {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* DECISION LAYER */
+  .decision-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    margin-top: 4rem;
+    border: 1px solid var(--border);
+  }
+  .decision-card {
+    background: var(--bg);
+    padding: 2.5rem 2rem;
+  }
+  .decision-level {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+  .decision-action {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 0.5rem;
+  }
+  .decision-when {
+    font-size: 0.8rem;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .level-high { color: #ff3c00; }
+  .level-mid { color: #ff8c00; }
+  .level-low { color: #ffd700; }
+
+  /* TECH STACK */
+  .tech-row {
+    display: flex;
+    gap: 1px;
+    background: var(--border);
+    margin-top: 4rem;
+    border: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .tech-item {
+    background: var(--bg);
+    padding: 1.5rem 2rem;
+    flex: 1;
+    min-width: 150px;
+    transition: background 0.2s;
+  }
+  .tech-item:hover { background: var(--surface); }
+  .tech-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--accent);
+    letter-spacing: 0.1em;
+    margin-bottom: 0.3rem;
+  }
+  .tech-desc {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+
+  /* CTA SECTION */
+  .cta-section {
+    padding: 8rem 4rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .cta-section::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(255,60,0,0.05) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .cta-title {
+    font-size: clamp(2.5rem, 5vw, 5rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin-bottom: 1.5rem;
+  }
+  .cta-sub {
+    color: var(--muted);
+    font-size: 1rem;
+    margin-bottom: 3rem;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    letter-spacing: 0.05em;
+  }
+  .cta-buttons {
+    display: flex;
+    gap: 1rem;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  /* FOOTER */
+  footer {
+    padding: 2rem 4rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  footer p {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  /* HORIZONTAL LINE DECOR */
+  .h-line {
+    height: 1px;
+    background: var(--border);
+    margin: 0 4rem;
+  }
+
+  @media (max-width: 768px) {
+    nav { padding: 1.5rem 2rem; }
+    .nav-links { display: none; }
+    .hero { padding: 7rem 2rem 8rem; }
+    .live-bar { left: 2rem; right: 2rem; flex-wrap: wrap; gap: 1.5rem; }
+    section { padding: 4rem 2rem; }
+    .steps-grid { grid-template-columns: 1fr; }
+    .decision-grid { grid-template-columns: 1fr; }
+    .orbit-wrap { display: none; }
+    footer { flex-direction: column; gap: 1rem; text-align: center; padding: 2rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- STARS -->
+<div class="stars" id="stars"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">Wildfire Monitor</div>
+  <ul class="nav-links">
+    <li><a href="#how">Архитектура</a></li>
+    <li><a href="#metrics">Метрики</a></li>
+    <li><a href="#decision">Decision Layer</a></li>
+    <li><a href="glossary.html">Термины</a></li>
+    <li><a href="https://t.me/wildfire_monitor_mrbrut_bot" target="_blank">Бот →</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="orbit-wrap" aria-hidden="true">
+    <div class="orbit"><div class="planet"></div></div>
+    <div class="orbit"><div class="planet2"></div></div>
+    <div class="orbit"></div>
+    <div class="earth-core"></div>
+  </div>
+
+  <div class="hero-eyebrow">AI система мониторинга пожаров</div>
+
+  <h1 class="hero-title">
+    Wild<span class="fire">fire</span><br>Monitor
+  </h1>
+
+  <p class="hero-sub">
+    Автоматическая система приоритизации лесных пожаров на основе спутниковых данных NASA. Россия и Казахстан — в реальном времени.
+  </p>
+
+  <div class="hero-cta">
+    <a href="https://t.me/wildfire_monitor_mrbrut_bot" target="_blank" class="btn-primary">
+      🔥 Открыть бота
+    </a>
+    <a href="https://huggingface.co/spaces/MrBrut/wildfire-detector" target="_blank" class="btn-secondary">
+      Демо модели →
+    </a>
+  </div>
+
+  <div class="live-bar">
+    <div class="live-indicator">
+      <div class="live-dot"></div>
+      Live
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <div class="stat-val" id="stat-world">—</div>
+      <div class="stat-label">Пожаров в мире</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <div class="stat-val" id="stat-region">—</div>
+      <div class="stat-label">В РФ и КЗ</div>
+    </div>
+    <div class="stat-divider"></div>
+    <div class="stat-item">
+      <div class="stat-val" id="stat-high">—</div>
+      <div class="stat-label">Высокая уверенность</div>
+    </div>
+  </div>
+</section>
+
+<div class="h-line"></div>
+
+<!-- HOW IT WORKS / FUNNEL -->
+<section id="how">
+  <div class="section-label">Архитектура</div>
+  <h2 class="section-title">От спутника<br>до решения</h2>
+
+  <div class="funnel">
+    <div class="funnel-step">
+      <div class="funnel-num">01</div>
+      <div class="funnel-text">
+        NASA VIIRS снимает поверхность Земли
+        <small>Спутник SNPP / NOAA-20 · каждые 3 часа</small>
+      </div>
+      <div class="funnel-count dim">209 463 записи</div>
+    </div>
+    <div class="funnel-arrow">↓</div>
+    <div class="funnel-step">
+      <div class="funnel-num">02</div>
+      <div class="funnel-text">
+        Фильтр: только высокая уверенность
+        <small>confidence = "h" · алгоритм VIIRS</small>
+      </div>
+      <div class="funnel-count">8 251</div>
+    </div>
+    <div class="funnel-arrow">↓</div>
+    <div class="funnel-step">
+      <div class="funnel-num">03</div>
+      <div class="funnel-text">
+        Фильтр: мощность ≥ 30 MW
+        <small>Убираем промышленные аномалии и заводы</small>
+      </div>
+      <div class="funnel-count">~4 200</div>
+    </div>
+    <div class="funnel-arrow">↓</div>
+    <div class="funnel-step">
+      <div class="funnel-num">04</div>
+      <div class="funnel-text">
+        Географическая маска РФ и КЗ
+        <small>Трёхзонный фильтр по координатам</small>
+      </div>
+      <div class="funnel-count">322</div>
+    </div>
+    <div class="funnel-arrow">↓</div>
+    <div class="funnel-step">
+      <div class="funnel-num">05</div>
+      <div class="funnel-text">
+        Decision Layer → алерт
+        <small>Топ-5 + погода + индекс риска + рекомендация</small>
+      </div>
+      <div class="funnel-count">5 🔴</div>
+    </div>
+  </div>
+
+  <div style="margin-top:4rem;">
+    <div class="section-label">Pipeline</div>
+    <div class="steps-grid">
+      <div class="step-card">
+        <span class="step-num">01</span>
+        <span class="step-icon">🛰</span>
+        <div class="step-title">Спутник</div>
+        <div class="step-desc">NASA VIIRS снимает поверхность каждые 3 часа</div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">02</span>
+        <span class="step-icon">📡</span>
+        <div class="step-title">Данные</div>
+        <div class="step-desc">FIRMS API передаёт координаты тепловых аномалий</div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">03</span>
+        <span class="step-icon">🤖</span>
+        <div class="step-title">AI анализ</div>
+        <div class="step-desc">EfficientNet классифицирует: пожар или нет (99.2%)</div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">04</span>
+        <span class="step-icon">⚡</span>
+        <div class="step-title">Решение</div>
+        <div class="step-desc">Decision Layer присваивает приоритет автоматически</div>
+      </div>
+      <div class="step-card">
+        <span class="step-num">05</span>
+        <span class="step-icon">📱</span>
+        <div class="step-title">Алерт</div>
+        <div class="step-desc">Telegram с картой, координатами и прогнозом на 3 дня</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="h-line"></div>
+
+<!-- METRICS -->
+<section id="metrics">
+  <div class="section-label">Точность модели</div>
+  <h2 class="section-title">EfficientNet-B0<br>на 43 000 снимков</h2>
+
+  <div class="metrics-grid">
+    <div class="metric-card">
+      <div class="metric-big">99.2%</div>
+      <div class="metric-name">Accuracy</div>
+      <div class="metric-desc">на валидации · 6 300 снимков</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-big">100%</div>
+      <div class="metric-name">Precision</div>
+      <div class="metric-desc">каждый алерт — реальный пожар</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-big">98.8%</div>
+      <div class="metric-name">Recall</div>
+      <div class="metric-desc">пропущено 43 из 3 480 пожаров</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-big">99.4%</div>
+      <div class="metric-name">F1-score</div>
+      <div class="metric-desc">баланс precision и recall</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-big">0.6%</div>
+      <div class="metric-name">Train/Val gap</div>
+      <div class="metric-desc">переобучения нет</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-big">5</div>
+      <div class="metric-name">Эпох</div>
+      <div class="metric-desc">Google Colab · GPU T4 · ~40 мин</div>
+    </div>
+  </div>
+</section>
+
+<div class="h-line"></div>
+
+<!-- DECISION LAYER -->
+<section id="decision">
+  <div class="section-label">Decision Layer</div>
+  <h2 class="section-title">Система говорит<br>что делать</h2>
+
+  <div class="decision-grid">
+    <div class="decision-card">
+      <div class="decision-level level-high">🔴 Высокий приоритет</div>
+      <div class="decision-action">Немедленная эвакуация 10 км</div>
+      <div class="decision-when">FRP ≥ 200 MW или индекс риска ≥ 70%<br>Мощный пожар при опасных условиях</div>
+    </div>
+    <div class="decision-card">
+      <div class="decision-level level-mid">🟠 Средний приоритет</div>
+      <div class="decision-action">Подготовить силы реагирования</div>
+      <div class="decision-when">FRP 50–200 MW или индекс 40–70%<br>Умеренный пожар, условия могут ухудшиться</div>
+    </div>
+    <div class="decision-card">
+      <div class="decision-level level-low">🟡 Низкий приоритет</div>
+      <div class="decision-action">Плановый мониторинг</div>
+      <div class="decision-when">FRP < 50 MW и индекс < 40%<br>Небольшой очаг, погода благоприятная</div>
+    </div>
+  </div>
+
+  <div style="margin-top: 3rem;">
+    <div class="section-label">Технологии</div>
+    <div class="tech-row">
+      <div class="tech-item">
+        <div class="tech-name">NASA FIRMS</div>
+        <div class="tech-desc">Спутниковые данные VIIRS в реальном времени</div>
+      </div>
+      <div class="tech-item">
+        <div class="tech-name">EfficientNet-B0</div>
+        <div class="tech-desc">Нейросеть для классификации снимков</div>
+      </div>
+      <div class="tech-item">
+        <div class="tech-name">Open-Meteo</div>
+        <div class="tech-desc">Погода для расчёта индекса риска</div>
+      </div>
+      <div class="tech-item">
+        <div class="tech-name">Nominatim</div>
+        <div class="tech-desc">Геокодирование координат в названия</div>
+      </div>
+      <div class="tech-item">
+        <div class="tech-name">GitHub Actions</div>
+        <div class="tech-desc">Автоалерты по расписанию каждые 3 часа</div>
+      </div>
+      <div class="tech-item">
+        <div class="tech-name">Railway</div>
+        <div class="tech-desc">Хостинг Telegram бота</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="h-line"></div>
+
+<!-- CTA -->
+<section class="cta-section">
+  <h2 class="cta-title">Попробуй<br>прямо сейчас</h2>
+  <p class="cta-sub">Система мониторирует РФ и КЗ 24/7 · без оператора · данные NASA</p>
+  <div class="cta-buttons">
+    <a href="https://t.me/wildfire_monitor_mrbrut_bot" target="_blank" class="btn-primary">
+      🔥 Открыть Telegram бота
+    </a>
+    <a href="https://huggingface.co/spaces/MrBrut/wildfire-detector" target="_blank" class="btn-secondary">
+      Демо модели на HuggingFace →
+    </a>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <p>© 2026 Wildfire Monitor · <a href="https://github.com/MrBrutt/wildfire-bot" target="_blank">GitHub</a> · Гаджикулиев Хаджи Умар · Гимназия Сколково</p>
+  <p>Данные: <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank">NASA FIRMS VIIRS</a></p>
+</footer>
+
+<script>
+// STARS
+const starsContainer = document.getElementById('stars');
+for (let i = 0; i < 150; i++) {
+  const star = document.createElement('div');
+  star.className = 'star';
+  const size = Math.random() * 2 + 0.5;
+  star.style.cssText = `
+    width: ${size}px;
+    height: ${size}px;
+    left: ${Math.random() * 100}%;
+    top: ${Math.random() * 100}%;
+    --d: ${2 + Math.random() * 4}s;
+    animation-delay: ${Math.random() * 4}s;
+    opacity: ${0.1 + Math.random() * 0.5};
+  `;
+  starsContainer.appendChild(star);
+}
+
+// LIVE STATS from NASA FIRMS
+async function loadStats() {
+  try {
+    const FIRMS_KEY = '806592b41296735a6475854ff919c8f8';
+    const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${FIRMS_KEY}/VIIRS_SNPP_NRT/world/1`;
+    const r = await fetch(url);
+    const text = await r.text();
+    const lines = text.trim().split('\n');
+    if (lines.length < 2) return;
+
+    const headers = lines[0].split(',');
+    const confIdx = headers.indexOf('confidence');
+    const latIdx = headers.indexOf('latitude');
+    const lonIdx = headers.indexOf('longitude');
+
+    let total = lines.length - 1;
+    let high = 0;
+    let region = 0;
+
+    for (let i = 1; i < lines.length; i++) {
+      const cols = lines[i].split(',');
+      const conf = cols[confIdx]?.trim();
+      const lat = parseFloat(cols[latIdx]);
+      const lon = parseFloat(cols[lonIdx]);
+      if (conf === 'h') {
+        high++;
+        if (
+          (lat >= 50 && lat <= 82 && lon >= 26 && lon <= 100) ||
+          (lat >= 53 && lat <= 82 && lon >= 100 && lon <= 190) ||
+          (lat >= 40 && lat <= 52 && lon >= 50 && lon <= 87)
+        ) region++;
+      }
+    }
+
+    document.getElementById('stat-world').textContent = total.toLocaleString('ru');
+    document.getElementById('stat-high').textContent = high.toLocaleString('ru');
+    document.getElementById('stat-region').textContent = region.toLocaleString('ru');
+  } catch(e) {
+    document.getElementById('stat-world').textContent = '—';
+    document.getElementById('stat-high').textContent = '—';
+    document.getElementById('stat-region').textContent = '—';
+  }
+}
+
+loadStats();
+
+// INTERSECTION OBSERVER for fade-in
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.style.opacity = '1';
+      e.target.style.transform = 'translateY(0)';
+    }
+  });
+}, { threshold: 0.1 });
+
+document.querySelectorAll('.funnel-step, .metric-card, .step-card, .decision-card, .tech-item').forEach(el => {
+  el.style.opacity = '0';
+  el.style.transform = 'translateY(15px)';
+  el.style.transition = 'opacity 0.5s ease, transform 0.5s ease';
+  observer.observe(el);
+});
+</script>
+</body>
+</html>

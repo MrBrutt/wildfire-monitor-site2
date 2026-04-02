@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Термины — Wildfire Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #030508;
+    --surface: #0a0d14;
+    --border: rgba(255,255,255,0.07);
+    --accent: #ff3c00;
+    --accent2: #ff7a00;
+    --text: #e8e8e8;
+    --muted: #666;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    overflow-x: hidden;
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg, transparent, transparent 2px,
+      rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .stars {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+  }
+  .star {
+    position: absolute;
+    background: white;
+    border-radius: 50%;
+    animation: twinkle var(--d, 3s) ease-in-out infinite alternate;
+  }
+  @keyframes twinkle {
+    from { opacity: 0.1; }
+    to { opacity: 0.6; }
+  }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0;
+    width: 100%;
+    padding: 1.5rem 4rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    z-index: 100;
+    background: linear-gradient(to bottom, rgba(3,5,8,0.95), transparent);
+    backdrop-filter: blur(2px);
+  }
+  .nav-logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.3em;
+    color: var(--accent);
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  .nav-links {
+    display: flex;
+    gap: 2.5rem;
+    list-style: none;
+  }
+  .nav-links a {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    color: var(--muted);
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover, .nav-links a.active { color: var(--text); }
+
+  /* MAIN */
+  main {
+    position: relative;
+    z-index: 1;
+    padding: 9rem 4rem 6rem;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .page-eyebrow {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.4em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .page-eyebrow::before {
+    content: '';
+    width: 2rem;
+    height: 1px;
+    background: var(--accent);
+  }
+
+  .page-title {
+    font-size: clamp(3rem, 7vw, 6rem);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 0.95;
+    margin-bottom: 1rem;
+  }
+
+  .page-sub {
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    margin-bottom: 4rem;
+    line-height: 1.7;
+    max-width: 50ch;
+  }
+
+  /* SEARCH */
+  .search-wrap {
+    position: relative;
+    margin-bottom: 3rem;
+    max-width: 500px;
+  }
+  .search-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    padding: 1rem 1rem 1rem 3rem;
+    outline: none;
+    transition: border-color 0.2s;
+    letter-spacing: 0.05em;
+  }
+  .search-input:focus { border-color: rgba(255,60,0,0.4); }
+  .search-input::placeholder { color: var(--muted); }
+  .search-icon {
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+
+  /* CATEGORIES */
+  .cat-tabs {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    margin-bottom: 3rem;
+  }
+  .cat-tab {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .cat-tab:hover, .cat-tab.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(255,60,0,0.05);
+  }
+
+  /* TERMS LIST */
+  .terms-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .term-item {
+    border-bottom: 1px solid var(--border);
+    overflow: hidden;
+    transition: background 0.2s;
+  }
+  .term-item:hover { background: rgba(255,60,0,0.02); }
+  .term-item.hidden { display: none; }
+
+  .term-header {
+    display: grid;
+    grid-template-columns: 2rem 1fr auto auto;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1.5rem 0;
+    cursor: pointer;
+  }
+
+  .term-index {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+  }
+
+  .term-name {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .term-name .term-en {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    font-weight: 400;
+    margin-left: 0.75rem;
+    letter-spacing: 0.05em;
+  }
+
+  .term-cat {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 0.3rem 0.7rem;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .term-cat.cat-ai { border-color: rgba(255,60,0,0.3); color: var(--accent); }
+  .term-cat.cat-nasa { border-color: rgba(0,150,255,0.3); color: #4d9fff; }
+  .term-cat.cat-fire { border-color: rgba(255,140,0,0.3); color: #ff8c00; }
+  .term-cat.cat-system { border-color: rgba(100,200,100,0.3); color: #64c864; }
+
+  .term-toggle {
+    color: var(--muted);
+    font-size: 0.8rem;
+    transition: transform 0.3s;
+    font-family: 'Space Mono', monospace;
+  }
+  .term-item.open .term-toggle { transform: rotate(45deg); color: var(--accent); }
+
+  .term-body {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.4s ease;
+  }
+  .term-item.open .term-body { max-height: 500px; }
+
+  .term-content {
+    padding: 0 0 2rem 3.5rem;
+  }
+
+  .term-def {
+    font-size: 0.95rem;
+    line-height: 1.7;
+    color: var(--text);
+    margin-bottom: 1rem;
+  }
+
+  .term-context {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    line-height: 1.7;
+    padding: 1rem 1.5rem;
+    border-left: 2px solid var(--accent);
+    background: rgba(255,60,0,0.03);
+  }
+
+  .term-formula {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    background: var(--surface);
+    padding: 1rem 1.5rem;
+    margin-top: 1rem;
+    border: 1px solid var(--border);
+    line-height: 1.8;
+  }
+
+  /* NO RESULTS */
+  .no-results {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--muted);
+    padding: 3rem 0;
+    display: none;
+    letter-spacing: 0.05em;
+  }
+
+  /* FOOTER */
+  footer {
+    position: relative;
+    z-index: 1;
+    padding: 2rem 4rem;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+  footer p {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+
+  @media (max-width: 768px) {
+    nav { padding: 1.5rem 2rem; }
+    .nav-links { display: none; }
+    main { padding: 7rem 2rem 4rem; }
+    .term-header { grid-template-columns: 1.5rem 1fr auto; gap: 1rem; }
+    .term-cat { display: none; }
+    footer { padding: 2rem; flex-direction: column; gap: 0.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<nav>
+  <a href="index.html" class="nav-logo">Wildfire Monitor</a>
+  <ul class="nav-links">
+    <li><a href="index.html#how">Архитектура</a></li>
+    <li><a href="index.html#metrics">Метрики</a></li>
+    <li><a href="glossary.html" class="active">Термины</a></li>
+    <li><a href="https://t.me/wildfire_monitor_mrbrut_bot" target="_blank">Бот →</a></li>
+  </ul>
+</nav>
+
+<main>
+  <div class="page-eyebrow">Глоссарий</div>
+  <h1 class="page-title">Термины<br>проекта</h1>
+  <p class="page-sub">Все ключевые понятия системы Wildfire Monitor — от спутниковых данных до нейросетей.</p>
+
+  <div class="search-wrap">
+    <span class="search-icon">⌕</span>
+    <input class="search-input" id="search" type="text" placeholder="Поиск термина...">
+  </div>
+
+  <div class="cat-tabs">
+    <button class="cat-tab active" data-cat="all">Все</button>
+    <button class="cat-tab" data-cat="ai">AI / ML</button>
+    <button class="cat-tab" data-cat="nasa">NASA / Спутники</button>
+    <button class="cat-tab" data-cat="fire">Пожары</button>
+    <button class="cat-tab" data-cat="system">Система</button>
+  </div>
+
+  <div class="terms-list" id="terms">
+
+    <!-- AI / ML -->
+    <div class="term-item" data-cat="ai">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">01</div>
+        <div class="term-name">EfficientNet-B0 <span class="term-en">EfficientNet-B0</span></div>
+        <div class="term-cat cat-ai">AI / ML</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Архитектура свёрточной нейронной сети, разработанная Google в 2019 году. Отличается высокой точностью при небольшом количестве параметров — эффективно масштабируется по глубине, ширине и разрешению одновременно.</div>
+          <div class="term-context">В проекте: используется для классификации спутниковых снимков на два класса — «пожар» и «нет пожара». Предобучена на ImageNet (миллионы фото), дообучена на 43 000 спутниковых снимков через transfer learning.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="ai">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">02</div>
+        <div class="term-name">Transfer Learning <span class="term-en">Transfer Learning</span></div>
+        <div class="term-cat cat-ai">AI / ML</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Метод обучения нейросетей, при котором модель, предобученная на одной задаче, дообучается на другой. Позволяет достичь высокой точности с меньшим количеством данных и вычислительных ресурсов.</div>
+          <div class="term-context">В проекте: EfficientNet-B0 уже знала как распознавать объекты на миллионах фото ImageNet. Мы лишь заменили последний слой (1000 классов → 2 класса) и дообучили на пожарных снимках за 5 эпох.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="ai">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">03</div>
+        <div class="term-name">Accuracy <span class="term-en">Accuracy</span></div>
+        <div class="term-cat cat-ai">AI / ML</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Доля правильно классифицированных примеров от общего числа. Показывает общую точность модели, но не учитывает дисбаланс классов.</div>
+          <div class="term-context">В проекте: 99.2% — модель правильно классифицировала 99.2% снимков из 6 300 валидационных.</div>
+          <div class="term-formula">Accuracy = (TP + TN) / (TP + TN + FP + FN)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="ai">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">04</div>
+        <div class="term-name">Precision <span class="term-en">Precision</span></div>
+        <div class="term-cat cat-ai">AI / ML</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Доля реальных пожаров среди всех случаев, когда модель сказала «пожар». Показывает насколько можно доверять положительному предсказанию.</div>
+          <div class="term-context">В проекте: Precision = 100% — каждый раз когда модель говорит «пожар», она права. Ложных тревог — 6 из 2820 случаев (0.2%).</div>
+          <div class="term-formula">Precision = TP / (TP + FP)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="ai">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">05</div>
+        <div class="term-name">Recall <span class="term-en">Recall</span></div>
+        <div class="term-cat cat-ai">AI / ML</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Доля найденных пожаров от всех реальных пожаров в данных. Критически важная метрика для систем безопасности — показывает сколько опасных событий мы пропустили.</div>
+          <div class="term-context">В проекте: Recall = 98.8% — из 3 480 реальных пожаров система пропустила только 43 (1.2%). Для системы раннего предупреждения это ключевая метрика.</div>
+          <div class="term-formula">Recall = TP / (TP + FN)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="ai">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">06</div>
+        <div class="term-name">F1-score <span class="term-en">F1-score</span></div>
+        <div class="term-cat cat-ai">AI / ML</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Среднее гармоническое Precision и Recall. Позволяет оценить баланс между двумя метриками в одном числе.</div>
+          <div class="term-context">В проекте: F1 = 99.4% — высокий балансированный результат по обоим классам.</div>
+          <div class="term-formula">F1 = 2 × (Precision × Recall) / (Precision + Recall)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="ai">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">07</div>
+        <div class="term-name">Confusion Matrix <span class="term-en">Confusion Matrix</span></div>
+        <div class="term-cat cat-ai">AI / ML</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Таблица, показывающая распределение предсказаний модели: TP (верно найдено), TN (верно отклонено), FP (ложная тревога), FN (пропущенное событие).</div>
+          <div class="term-context">В проекте:<br>• True Positives (пожар → пожар): 3437<br>• False Negatives (пожар → нет): 43 — пропущенные пожары<br>• False Positives (нет → пожар): 6 — ложные тревоги<br>• True Negatives (нет → нет): 2814</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="ai">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">08</div>
+        <div class="term-name">AdamW <span class="term-en">AdamW Optimizer</span></div>
+        <div class="term-cat cat-ai">AI / ML</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Алгоритм оптимизации для обучения нейросетей. Улучшенная версия Adam с weight decay — регуляризацией весов для предотвращения переобучения.</div>
+          <div class="term-context">В проекте: использован с learning rate 1e-4 (0.0001). Небольшой learning rate позволил точно дообучить предобученную модель без потери знаний из ImageNet.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NASA -->
+    <div class="term-item" data-cat="nasa">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">09</div>
+        <div class="term-name">FIRMS <span class="term-en">Fire Information for Resource Management System</span></div>
+        <div class="term-cat cat-nasa">NASA</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Система NASA для предоставления данных о тепловых аномалиях и пожарах в реальном времени. Агрегирует данные с нескольких спутников и предоставляет бесплатный API.</div>
+          <div class="term-context">В проекте: основной источник данных. Запрашиваем CSV с координатами, мощностью и уверенностью каждой тепловой аномалии. Обновление каждые 3 часа.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="nasa">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">10</div>
+        <div class="term-name">VIIRS <span class="term-en">Visible Infrared Imaging Radiometer Suite</span></div>
+        <div class="term-cat cat-nasa">NASA</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Инструмент на борту спутников Suomi NPP и NOAA-20. Снимает поверхность Земли в видимом и инфракрасном диапазоне. Разрешение 375 м/пиксель для активных пожаров.</div>
+          <div class="term-context">В проекте: используем данные VIIRS_SNPP_NRT (Near Real-Time) — наиболее актуальные данные с задержкой около 3 часов от момента съёмки.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="nasa">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">11</div>
+        <div class="term-name">FRP <span class="term-en">Fire Radiative Power</span></div>
+        <div class="term-cat cat-nasa">NASA</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Мощность радиативного излучения пожара — скорость выделения тепловой энергии в мегаваттах (MW). Используется как прокси интенсивности пожара и связан со скоростью сжигания биомассы (Wooster et al., 2005).</div>
+          <div class="term-context">В проекте: основная метрика для приоритизации. Пороги Decision Layer:<br>• &lt; 50 MW — низкий приоритет<br>• 50–200 MW — средний<br>• ≥ 200 MW — высокий (обоснование: NASA ORNL Boreal Fire Metrics)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="nasa">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">12</div>
+        <div class="term-name">Тепловая аномалия <span class="term-en">Thermal Anomaly / Hotspot</span></div>
+        <div class="term-cat cat-nasa">NASA</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Пиксель спутникового снимка с аномально высокой температурой в инфракрасном диапазоне. Может означать лесной пожар, промышленный объект, вулкан или другой источник тепла.</div>
+          <div class="term-context">В проекте: FIRMS передаёт все тепловые аномалии, мы фильтруем их по уверенности (confidence = "h") и мощности (FRP ≥ 30 MW), чтобы оставить только реальные пожары.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="nasa">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">13</div>
+        <div class="term-name">Confidence <span class="term-en">Detection Confidence</span></div>
+        <div class="term-cat cat-nasa">NASA</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Уровень уверенности алгоритма VIIRS в том, что обнаруженная аномалия является реальным пожаром. Три уровня: l (low), n (nominal), h (high).</div>
+          <div class="term-context">В проекте: используем только confidence = "h" (высокая уверенность). Это снижает количество ложных срабатываний на заводы, факелы и горячие поверхности.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FIRE -->
+    <div class="term-item" data-cat="fire">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">14</div>
+        <div class="term-name">Индекс метеорологической опасности <span class="term-en">Fire Weather Index</span></div>
+        <div class="term-cat cat-fire">Пожары</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Числовой показатель риска распространения пожара на основе метеорологических данных. Учитывает температуру, влажность воздуха, скорость ветра и осадки.</div>
+          <div class="term-context">В проекте: рассчитывается для каждого пожара через Open-Meteo API. Диапазон 0–100%.</div>
+          <div class="term-formula">
+            Температура: &gt;30° → +30, &gt;25° → +20, &gt;20° → +10<br>
+            Влажность: &lt;20% → +40, &lt;35% → +30, &lt;50% → +15<br>
+            Ветер: &gt;30 км/ч → +20, &gt;15 → +10, &gt;5 → +5<br>
+            Нет осадков → +10
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="fire">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">15</div>
+        <div class="term-name">ДЗЗ <span class="term-en">Remote Sensing / Earth Observation</span></div>
+        <div class="term-cat cat-fire">Пожары</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Дистанционное зондирование Земли — получение информации о поверхности планеты с помощью спутников или самолётов без прямого контакта с объектом.</div>
+          <div class="term-context">В проекте: вся система построена на данных ДЗЗ. Спутник VIIRS снимает инфракрасное излучение поверхности и передаёт данные через NASA FIRMS.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SYSTEM -->
+    <div class="term-item" data-cat="system">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">16</div>
+        <div class="term-name">Decision Layer <span class="term-en">Decision Layer</span></div>
+        <div class="term-cat cat-system">Система</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Уникальный компонент системы Wildfire Monitor — алгоритм автоматической приоритизации угроз. Объединяет мощность FRP и индекс метеоопасности для выдачи конкретной рекомендации.</div>
+          <div class="term-context">Три уровня:<br>• 🔴 Высокий (FRP ≥ 200 MW или риск ≥ 70%) → немедленная эвакуация 10 км<br>• 🟠 Средний (50–200 MW или 40–70%) → подготовить силы<br>• 🟡 Низкий (&lt;50 MW, &lt;40%) → плановый мониторинг</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="system">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">17</div>
+        <div class="term-name">Кэширование <span class="term-en">Caching</span></div>
+        <div class="term-cat cat-system">Система</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Техника хранения результатов ресурсоёмких операций в памяти для быстрого повторного доступа. Позволяет избежать повторных запросов к внешним API при каждом обращении пользователя.</div>
+          <div class="term-context">В проекте: данные NASA FIRMS загружаются в фоновом потоке каждые 30 минут и хранятся в словаре cache{}. Кнопки бота читают из кэша мгновенно вместо ожидания ответа NASA.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="system">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">18</div>
+        <div class="term-name">GitHub Actions <span class="term-en">GitHub Actions CI/CD</span></div>
+        <div class="term-cat cat-system">Система</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Платформа автоматизации от GitHub. Позволяет запускать скрипты по расписанию (cron), по событиям в репозитории или вручную — бесплатно для открытых проектов.</div>
+          <div class="term-context">В проекте: используется для автоматических алертов. Скрипт monitor.py запускается каждые 3 часа по расписанию cron: "0 */3 * * *", берёт топ-3 пожара и отправляет алерт в Telegram.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="system">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">19</div>
+        <div class="term-name">Геокодирование <span class="term-en">Reverse Geocoding</span></div>
+        <div class="term-cat cat-system">Система</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Преобразование географических координат (широта, долгота) в читаемое название места — страну, регион, область. Обратное геокодирование.</div>
+          <div class="term-context">В проекте: используем Nominatim API (OpenStreetMap) для конвертации координат пожара в название региона. Вместо "45.44, 64.79" бот показывает "Актюбинская область, Казахстан".</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="term-item" data-cat="system">
+      <div class="term-header" onclick="toggle(this)">
+        <div class="term-index">20</div>
+        <div class="term-name">Polling <span class="term-en">Long Polling</span></div>
+        <div class="term-cat cat-system">Система</div>
+        <div class="term-toggle">+</div>
+      </div>
+      <div class="term-body">
+        <div class="term-content">
+          <div class="term-def">Метод получения обновлений от сервера: клиент периодически опрашивает сервер на наличие новых данных. В Telegram-ботах: бот постоянно спрашивает Telegram API "есть ли новые сообщения?"</div>
+          <div class="term-context">В проекте: bot.polling() — основной цикл работы бота. Параметр skip_pending=True сбрасывает накопившиеся сообщения при перезапуске, предотвращая конфликт 409.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="no-results" id="no-results">Термин не найден — попробуй другой запрос</div>
+</main>
+
+<footer>
+  <p><a href="index.html">← Назад на главную</a></p>
+  <p>Данные: <a href="https://firms.modaps.eosdis.nasa.gov/" target="_blank">NASA FIRMS</a> · <a href="https://github.com/MrBrutt/wildfire-bot" target="_blank">GitHub</a></p>
+</footer>
+
+<script>
+// Stars
+const sc = document.getElementById('stars');
+for (let i = 0; i < 120; i++) {
+  const s = document.createElement('div');
+  s.className = 'star';
+  const sz = Math.random() * 1.5 + 0.5;
+  s.style.cssText = `width:${sz}px;height:${sz}px;left:${Math.random()*100}%;top:${Math.random()*100}%;--d:${2+Math.random()*4}s;animation-delay:${Math.random()*4}s;opacity:${0.1+Math.random()*0.4}`;
+  sc.appendChild(s);
+}
+
+// Toggle
+function toggle(header) {
+  const item = header.closest('.term-item');
+  item.classList.toggle('open');
+}
+
+// Search
+document.getElementById('search').addEventListener('input', function() {
+  filterTerms();
+});
+
+// Category filter
+document.querySelectorAll('.cat-tab').forEach(tab => {
+  tab.addEventListener('click', function() {
+    document.querySelectorAll('.cat-tab').forEach(t => t.classList.remove('active'));
+    this.classList.add('active');
+    filterTerms();
+  });
+});
+
+function filterTerms() {
+  const q = document.getElementById('search').value.toLowerCase();
+  const activeCat = document.querySelector('.cat-tab.active').dataset.cat;
+  let visible = 0;
+
+  document.querySelectorAll('.term-item').forEach(item => {
+    const text = item.textContent.toLowerCase();
+    const cat = item.dataset.cat;
+    const matchSearch = !q || text.includes(q);
+    const matchCat = activeCat === 'all' || cat === activeCat;
+
+    if (matchSearch && matchCat) {
+      item.classList.remove('hidden');
+      visible++;
+    } else {
+      item.classList.add('hidden');
+    }
+  });
+
+  document.getElementById('no-results').style.display = visible === 0 ? 'block' : 'none';
+}
+
+// Animate on scroll
+const obs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.style.opacity = '1';
+      e.target.style.transform = 'translateY(0)';
+    }
+  });
+}, { threshold: 0.05 });
+
+document.querySelectorAll('.term-item').forEach((el, i) => {
+  el.style.opacity = '0';
+  el.style.transform = 'translateY(10px)';
+  el.style.transition = `opacity 0.4s ${i*0.03}s ease, transform 0.4s ${i*0.03}s ease`;
+  obs.observe(el);
+});
+</script>
+</body>
+</html>
